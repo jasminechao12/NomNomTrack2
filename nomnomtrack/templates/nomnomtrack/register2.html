@@ -1,0 +1,29 @@
+<!-- Daniel -->
+{% extends "nomnomtrack/base.html" %}
+
+
+{% block large-button %}
+    <a href="{% url 'login' %}" id="id_login_link">
+        Login
+    </a>
+{% endblock %}
+
+
+{% block content %}
+    <h1 class="page-header">Calorie Goal:</h1>
+
+    <form method="post" action="{% url 'register2' %}" enctype="multipart/form-data">
+        <table>
+            {{form.as_table}}
+        </table>
+        {% csrf_token %}
+        <button type="submit" id="id_register_button">Let's Get Started!</button>
+    </form>
+
+    {% for error in form.non_field_errors %}
+        <p class="error">
+            {{ error }}
+        </p>
+    {% endfor %}
+
+{% endblock %}

@@ -1,0 +1,196 @@
+<!-- Jasmine -->
+{% extends "nomnomtrack/base.html" %}
+
+{% block script %}
+    <script src="/static/nomnomtrack/home.js" type="text/javascript"></script>
+{% endblock %}
+
+{% block user-info2 %}
+    <li class="nav-item position-relative">
+        <input id="search-friends" onkeyup="searchFriends()" type="text" class="form-control form-control-sm mt-2" placeholder="Search friends..." aria-label="Search">
+
+        <ul id="profile-list" class="list-group mt-1"
+            style="position: absolute; z-index: 1000; width: 100%; display: none;">
+            {% for profile in profiles %}
+                <li class="list-group-item p-2">
+                    <a href="{% url 'profile' profile.user.id %}" class="d-block text-decoration-none">
+                        <span class="h6 d-block">{{ profile.user.first_name }} {{ profile.user.last_name }}</span>
+                        <small class="text-muted">{{ profile.user.username }}</small>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'profile' request.user.id %}">{{ request.user.first_name }} {{ request.user.last_name }}</a>
+    </li>
+{% endblock %}
+
+{% block user-info %}
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'home' %}">Home</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'social' %}">Social</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'logout' %}">Logout</a>
+    </li>
+{% endblock %}
+
+{% block content %}
+    <h1 id="page-header">Home Page:</h1>
+    <span id=error></span>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Left Column -->
+            <div class="col-md-6 mb-4">
+                <div class="card p-3">
+                    <h4 class="mb-3">Add Food</h4>
+    
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Breakfast</span>
+                        <button class="btn btn-success btn-sm add-food" data-category="breakfast">+</button>
+                    </div>
+    
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Lunch</span>
+                        <button class="btn btn-success btn-sm add-food" data-category="lunch">+</button>
+                    </div>
+    
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>Dinner</span>
+                        <button class="btn btn-success btn-sm add-food" data-category="dinner">+</button>
+                    </div>
+    
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span>Snack</span>
+                        <button class="btn btn-success btn-sm add-food" data-category="snack">+</button>
+                    </div>
+    
+                    <div class="text-center mt-3">
+                        <a href="{% url 'recipe' %}" id="suggested_all" class="btn btn-primary">
+                            Suggested Recipe
+                        </a>
+                    </div>
+    
+                    <div id="search-container" style="display: none;" class="mt-3">
+                        <input type="text" class="form-control mb-2" id="foodSearch" placeholder="Search for food...">
+                        <ul id="searchResults" class="list-group" style="list-style-type:none;"></ul>
+                    </div>
+
+                </div>
+            </div>
+    
+            <!-- Right Column -->
+            <div class="col-md-6">
+                <div class="card p-3">
+                    <h4>Daily Summary</h4>
+                    <p><strong>Calorie Goal:</strong> {{ profile.calorie_goal }} Calories</p>
+                    <p><strong>Calories Today:</strong> <span id="calories_today"></span> Calories</p>
+    
+                    <hr>
+    
+                    <h5>Food Eaten Today:</h5>
+    
+                    <h6>Breakfast:</h6>
+                    <ul id="breakfast-list" class="list-group mb-2" style="list-style-type:none;"></ul>
+    
+                    <h6>Lunch:</h6>
+                    <ul id="lunch-list" class="list-group mb-2" style="list-style-type:none;"></ul>
+    
+                    <h6>Dinner:</h6>
+                    <ul id="dinner-list" class="list-group mb-2" style="list-style-type:none;"></ul>
+    
+                    <h6>Snack:</h6>
+                    <ul id="snack-list" class="list-group mb-2" style="list-style-type:none;"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+
+    <script>
+        // If + button is clicked, shows the search bar
+        document.querySelectorAll(".add-food").forEach(button => {
+            button.addEventListener("click", function() {
+                document.getElementById("search-container").style.display = "block";
+                document.getElementById("foodSearch").focus();
+                document.getElementById("foodSearch").setAttribute("data-category", this.dataset.category);
+            });
+        });
+
+        // Sends a bunch of GET requests which returns a list of foods with letters in name
+        document.getElementById("foodSearch").addEventListener("keyup", function() {
+            let query = this.value;
+            if (query.length > 1) {
+                fetch(`/search/?q=${query}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        let resultsList = document.getElementById("searchResults");
+                        
+                        resultsList.innerHTML = "";  
+
+                        let addedFoods = new Set();
+
+                        data.forEach(food => {
+                            if (!addedFoods.has(food.name)) {
+                                let item = document.createElement("li");
+                                item.textContent = food.name;
+                                item.setAttribute("data-food-name", food.name);
+                                item.classList.add("list-group-item");
+
+                                item.addEventListener("click", function () {
+                                    // Prevent multiple inputs for the same item
+                                    if (item.querySelector(".quantity-input")) return;
+
+                                    let input = document.createElement("input");
+                                    input.type = "number";
+                                    input.placeholder = "Quantity:";
+                                    input.className = "form-control mt-2 quantity-input";
+
+                                    let confirmButton = document.createElement("button");
+                                    confirmButton.textContent = "Add";
+
+                                    confirmButton.addEventListener("click", function () {
+                                        let amount = parseFloat(input.value);
+                                        let category = document.getElementById("foodSearch").getAttribute("data-category");
+                                        let solid_or_liquid = food.solid_or_liquid;
+
+                                        if (!isNaN(amount) && amount > 0) {
+                                            addFoodItem(food.name, category, amount, solid_or_liquid);
+
+                                            // Clean up
+                                            document.getElementById("search-container").style.display = "none";
+                                            document.getElementById("foodSearch").value = "";
+                                            document.getElementById("searchResults").innerHTML = "";
+                                        } else {
+                                            input.classList.add("is-invalid");
+                                        }
+                                    });
+
+                                    item.appendChild(input);
+                                    item.appendChild(confirmButton);
+                                });
+
+                                resultsList.appendChild(item);
+                                addedFoods.add(food.name);
+                            }
+                        });
+
+                    });
+            }
+        });
+
+        window.onload = getList;
+        
+        window.setInterval(getList, 5000);
+    </script>
+
+    
+
+{% endblock %}

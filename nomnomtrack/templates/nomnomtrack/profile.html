@@ -1,0 +1,215 @@
+{% extends "nomnomtrack/base.html" %}
+
+{% block script %}
+    <script src="/static/nomnomtrack/profile.js" type="text/javascript"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+{% endblock %}
+
+{% block user-info2 %}
+    <li class="nav-item position-relative">
+        <input id="search-friends" onkeyup="searchFriends()" type="text" class="form-control form-control-sm mt-2" placeholder="Search friends..." aria-label="Search">
+
+        <ul id="profile-list" class="list-group mt-1"
+            style="position: absolute; z-index: 1000; width: 100%; display: none;">
+            {% for profile in profiles %}
+                <li class="list-group-item p-2">
+                    <a href="{% url 'profile' profile.user.id %}" class="d-block text-decoration-none">
+                        <span class="h6 d-block">{{ profile.user.first_name }} {{ profile.user.last_name }}</span>
+                        <small class="text-muted">{{ profile.user.username }}</small>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'profile' request.user.id %}">{{ request.user.first_name }} {{ request.user.last_name }}</a>
+    </li>
+{% endblock %}
+
+{% block user-info %}
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'home' %}">Home</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'social' %}">Social</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'logout' %}">Logout</a>
+    </li>
+{% endblock %}
+
+{% block content %}
+    <h1 class="page-header">Profile:</h1>
+    <span id=error></span>
+
+    {% if is_owner %}
+        <div class="container">
+            <div class="row">
+                <div class="col-4">
+                    <button id="editProfileBtn" class="profile_button">Edit Profile</button>
+                    <br>
+                    <button id="pantryBtn" class="profile_button">Pantry</button>
+                </div>
+                <div class="col-8">
+                    <div id="editProfileView" style="display: block;">
+                        <h4>Edit Profile:</h4>
+
+                        {% if errors %}
+                            <ul style="list-style-type: none;">
+                                {% for field, field_errors in errors.items %}
+                                    {% for error in field_errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+
+                        <img id="id_user_picture" src="{% if pf.profile_pic %}{% url 'get_photo' pf.user.id %}{% elif usr.social_auth.first.extra_data.picture %}{{ usr.social_auth.first.extra_data.picture }}{% else %}/static/nomnomtrack/default_profile.png{% endif %}" width="200px">
+
+
+                        <form action="{% url 'edit_profile' %}" method="POST" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <label for="id_profile_picture">Profile Picture:</label>
+                            <input type="file" id="id_profile_picture" name="profile_pic" accept="image/*">
+
+                            <label for="updateGoal">Update Calorie Goal:</label>
+                            <input type="number" id="updateGoal" name="calorie_goal"></input>
+
+                            <button id="id_update_profile_button" type="submit">Update Profile</button>
+                        </form>
+
+                        {{ status }}
+
+                    </div>
+        
+                    <div id="pantryView" style="display: none;">
+                        <h4>Pantry:</h4>
+
+                        <ul id="pantry-list" style="list-style-type:none;"></ul> 
+
+                        <div id="search-container">
+                            <input type="text" id="foodSearch" placeholder="Search for food...">
+                            <ul id="searchResults" style="list-style-type:none;"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if not is_owner %}
+    <img id="id_user_picture" src="{% if pf.profile_pic %}{% url 'get_photo' pf.user.id %}{% elif usr.social_auth.first.extra_data.picture %}{{ usr.social_auth.first.extra_data.picture }}{% else %}/static/nomnomtrack/default_profile.png{% endif %}" width="200px">
+
+        {% if request.user in pf.followers.all %}
+            <form action="{% url 'unfollow' pf.user.id %}" method="POST">
+                <button id="id_unfollow" type="submit">Unfollow</button>
+                {% csrf_token %}
+            </form>
+        {% else %}
+            <form action="{% url 'follow' pf.user.id %}" method="POST">
+                <button id="id_follow" type="submit">Follow</button>
+                {% csrf_token %}
+            </form>
+        {% endif %}
+    {% endif %}
+
+
+    <script>
+        window.onload = getList;
+
+        window.setInterval(getList, 5000);
+
+
+        // Sends a bunch of GET requests which returns a list of foods with letters in name
+        document.getElementById("foodSearch").addEventListener("keyup", function() {
+            let query = this.value;
+            if (query.length > 1) {
+                fetch(`/search/?q=${query}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        let resultsList = document.getElementById("searchResults");
+                        
+                        resultsList.innerHTML = "";  
+
+                        let addedFoods = new Set();
+
+                        data.forEach(food => {
+                            if (!addedFoods.has(food.name)) {
+                                let item = document.createElement("li");
+                                item.textContent = food.name;
+                                item.setAttribute("data-food-name", food.name);
+                                item.classList.add("list-group-item");
+
+                                item.addEventListener("click", function () {
+                                    // Prevent multiple inputs for the same item
+                                    if (item.querySelector(".quantity-input")) return;
+
+                                    let input = document.createElement("input");
+                                    input.type = "number";
+                                    input.placeholder = "Quantity:";
+                                    input.className = "form-control mt-2 quantity-input";
+
+                                    let confirmButton = document.createElement("button");
+                                    confirmButton.textContent = "Add";
+
+                                    confirmButton.addEventListener("click", function () {
+                                        let amount = parseFloat(input.value);
+                                        let category = document.getElementById("foodSearch").getAttribute("data-category");
+                                        let solid_or_liquid = food.solid_or_liquid;
+
+                                        if (!isNaN(amount) && amount > 0) {
+                                            addPantryItem(food.name, amount);
+
+                                            // Clean up
+                                            document.getElementById("foodSearch").value = "";
+                                            document.getElementById("searchResults").innerHTML = "";
+                                        } else {
+                                            input.classList.add("is-invalid");
+                                        }
+                                    });
+                                    item.appendChild(input);
+                                    item.appendChild(confirmButton);
+                                });
+
+                                resultsList.appendChild(item);
+                                addedFoods.add(food.name);
+                            }
+                        });
+
+                    });
+            };
+        });
+
+
+
+        $(document).ready(function() {
+            function showView(view) {
+                if (view === "editProfile") {
+                    $('#editProfileView').show();
+                    $('#pantryView').hide();
+                    $('#editProfileBtn').css("background-color", "#93c572").css("color", "white");
+                    $('#pantryBtn').css("background-color", "transparent").css("color", "#93c572");
+                } else if (view === "pantry") {
+                    $('#editProfileView').hide();
+                    $('#pantryView').show();
+                    $('#editProfileBtn').css("background-color", "transparent").css("color", "#93c572");
+                    $('#pantryBtn').css("background-color", "#93c572").css("color", "white");
+                }
+            }
+
+            showView('editProfile');
+
+            $('#editProfileBtn').on('click', function() {
+                showView('editProfile');
+            });
+
+            $('#pantryBtn').on('click', function() {
+                showView('pantry');
+            });
+        });
+    </script>
+    
+{% endblock %}

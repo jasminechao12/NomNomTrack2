@@ -1,0 +1,157 @@
+{% extends "nomnomtrack/base.html" %}
+
+{% block user-info2 %}
+  <li class="nav-item position-relative">
+    <input id="search-friends" onkeyup="searchFriends()" type="text" class="form-control form-control-sm mt-2" placeholder="Search friends..." aria-label="Search">
+
+    <ul id="profile-list" class="list-group mt-1"
+        style="position: absolute; z-index: 1000; width: 100%; display: none;">
+        {% for profile in profiles %}
+            <li class="list-group-item p-2">
+                <a href="{% url 'profile' profile.user.id %}" class="d-block text-decoration-none">
+                    <span class="h6 d-block">{{ profile.user.first_name }} {{ profile.user.last_name }}</span>
+                    <small class="text-muted">{{ profile.user.username }}</small>
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+  </li>
+
+  <li class="nav-item">
+      <a class="nav-link" href="{% url 'profile' request.user.id %}">{{ request.user.first_name }} {{ request.user.last_name }}</a>
+  </li>
+{% endblock %}
+
+{% block user-info %}
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'home' %}">Home</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'social' %}">Social</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'logout' %}">Logout</a>
+    </li>
+{% endblock %}
+
+{% block content %}
+  <h1 class="page-header">Recipes You Can Make</h1>
+
+  {% if recipes %}
+    <ul id="recipeList">
+      {% for recipe in recipes %}
+        <li class="recipe-item" style="margin-bottom: 1rem;">
+          <h3 class="recipe-name" data-instructions="{{ recipe.instructions|escapejs }}" style="cursor: pointer; color: #2a5d9f;">
+            {{ recipe.name }}
+          </h3>
+          <p><strong>Ingredients:</strong> {{ recipe.ingredients }}</p>
+          <div class="instructions" style="display:none; margin-top: 0.5rem;"></div>
+          
+          <button class="eat-button" data-id="{{ recipe.converted_ingredients }}">Will you make this?</button>
+
+          <div class="meal-input-group" style="display: none;">
+              <input type="text" class="meal-input" placeholder="Which meal? (breakfast, lunch, dinner, snack?)">
+              <button class="submit-meal-button">Add Meal</button>
+              <span class="meal-status"></span>
+          </div>
+
+
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No matching recipes found with your current pantry.</p>
+  {% endif %}
+
+
+  <script>
+    function getCSRFToken() {
+      const name = 'csrftoken';
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+          let cookie = cookies[i].trim();
+          if (cookie.startsWith(name + '=')) {
+              return decodeURIComponent(cookie.substring(name.length + 1));
+          }
+      }
+      return null;
+    }
+    document.querySelectorAll(".recipe-name").forEach(function(item) {
+        item.addEventListener("click", function() {
+            const recipeId = item.getAttribute("data-id");
+            let instructionsText;
+              try {
+                  instructionsText = JSON.parse('"' + item.getAttribute("data-instructions") + '"');
+              } catch (e) {
+                  instructionsText = item.getAttribute("data-instructions");
+              }
+            const instructionsDiv = item.nextElementSibling.nextElementSibling;
+            const eatButton = item.parentElement.querySelector(".eat-button");
+
+            if (instructionsDiv.style.display === "none") {
+                instructionsDiv.textContent = "Instructions: " + instructionsText;           
+                instructionsDiv.style.display = "block";
+                eatButton.style.display = "inline-block";
+            } else {
+                instructionsDiv.style.display = "none";
+                eatButton.style.display = "none";
+            }
+        });
+    });
+
+    // Handle clicking the "Will you eat this?" button
+    document.querySelectorAll(".eat-button").forEach(function(button) {
+        button.addEventListener("click", function() {
+            const inputGroup = button.nextElementSibling;
+            inputGroup.style.display = "block";
+        });
+    });
+
+    document.querySelectorAll(".submit-meal-button").forEach(function(submitButton) {
+        submitButton.addEventListener("click", function() {
+            const inputGroup = submitButton.closest(".meal-input-group");
+            const mealInput = inputGroup.querySelector(".meal-input");
+            const statusSpan = inputGroup.querySelector(".meal-status");
+            const meal = mealInput.value.toLowerCase();
+
+            if (!["breakfast", "lunch", "dinner", "snack"].includes(meal)) {
+                statusSpan.textContent = "Invalid meal type.";
+                return;
+            }
+
+            const recipeId = inputGroup.previousElementSibling.getAttribute("data-id");
+
+            const eatButton = inputGroup.parentElement.querySelector(".eat-button");
+
+            fetch("/eat-recipe/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCSRFToken()
+                },
+                body: JSON.stringify({
+                    recipe_id: recipeId,
+                    meal: meal
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    eatButton.textContent = "Meal added!";
+                    eatButton.disabled = true;
+                    submitButton.style.display = "none";
+                    inputGroup.style.display = "none";
+                } else {
+                    statusSpan.textContent = "Failed to add meal.";
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                statusSpan.textContent = "Something went wrong.";
+            });
+        });
+    });
+  </script>
+{% endblock %}

@@ -1,0 +1,70 @@
+<!-- Daniel -->
+{% extends "nomnomtrack/base.html" %}
+
+{% block script %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+
+{% block user-info2 %}
+    <li class="nav-item position-relative">
+        <input id="search-friends" onkeyup="searchFriends()" type="text" class="form-control form-control-sm mt-2" placeholder="Search friends..." aria-label="Search">
+
+        <ul id="profile-list" class="list-group mt-1"
+            style="position: absolute; z-index: 1000; width: 100%; display: none;">
+            {% for profile in profiles %}
+                <li class="list-group-item p-2">
+                    <a href="{% url 'profile' profile.user.id %}" class="d-block text-decoration-none">
+                        <span class="h6 d-block">{{ profile.user.first_name }} {{ profile.user.last_name }}</span>
+                        <small class="text-muted">{{ profile.user.username }}</small>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'profile' request.user.id %}">{{ request.user.first_name }} {{ request.user.last_name }}</a>
+    </li>
+{% endblock %}
+
+{% block user-info %}
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'home' %}">Home</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'social' %}">Social</a>
+    </li>
+
+    <li class="nav-item">
+        <a class="nav-link" href="{% url 'logout' %}">Logout</a>
+    </li>
+{% endblock %}
+
+{% block content %}
+    <h1 class="page-header">Social:</h1>
+
+    <canvas id="socialChart" style="width:100%;max-width:1000px"></canvas>
+
+    <script>
+        const xValues = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+        let datasets = JSON.parse("{{ datasets|safe|escapejs }}");
+
+        new Chart("socialChart", {
+        type: "line",
+        data: {
+            labels: xValues,
+            datasets: datasets
+        },
+        options: {
+            legend: {
+                display: true,
+                position: "right"
+            }
+        }
+        });
+    </script>
+
+{% endblock %}
